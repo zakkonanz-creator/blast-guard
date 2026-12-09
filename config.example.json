@@ -1,0 +1,23 @@
+{
+  "ghl_token": "PASTE_YOUR_PRIVATE_INTEGRATION_TOKEN",
+  "location_id": "PASTE_YOUR_LOCATION_ID",
+  "timezone": "America/New_York",
+  "app_url": "https://app.gohighlevel.com",
+  "slack_webhook_url": "",
+  "digest_hour": 8,
+  "data_dir": "data",
+  "report_path": "data/report.md",
+  "thresholds": {
+    "spike_min": 50,
+    "spike_always": 300,
+    "spike_factor": 5,
+    "big_queue": 1000,
+    "contact_checks": 150,
+    "realert_hours": 2,
+    "full_scan_minutes": 55,
+    "log_gap_seconds": 0.9,
+    "topup_pages": 400,
+    "backfill_pages": 300,
+    "name_date_grace_days": 3
+  }
+}

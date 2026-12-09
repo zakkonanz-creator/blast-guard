@@ -1,0 +1,84 @@
+{
+ "_note": "Synthetic HighLevel Workflows API v3 definitions, invented for the tests. All ids and names are made up.",
+ "branchy": {
+  "version": 7,
+  "triggers": [
+   {"type": "contact_tag", "id": "trig-1", "name": "contact_tag",
+    "conditions": [{"title": "Tag Added", "value": "Spring-List"}]}
+  ],
+  "actions": [
+   {"id": "hook", "type": "webhook", "name": "Notify CRM", "attributes": {}},
+   {"id": "set-field", "type": "update_contact_field", "name": "Set source", "attributes": {}},
+   {"id": "if-top", "type": "if_else", "name": "Opened before?", "attributes": {"branches": [{"id": "br-yes"}]}},
+   {"id": "email-a", "type": "email", "name": "Welcome back", "attributes": {}},
+   {"id": "goto-a", "type": "goto", "name": "Go to click wait", "attributes": {"type": "goto", "targetNodeId": "wait-click"}},
+   {"id": "email-b", "type": "email", "name": "First hello", "attributes": {}},
+   {"id": "wait-click", "type": "wait", "name": "Wait for link click",
+    "attributes": {"type": "link_clicked", "transitions": [{"id": "path-noclick"}, {"id": "path-click"}]}},
+   {"id": "if-after", "type": "if_else", "name": "Which segment?",
+    "attributes": {"branches": [{"id": "br-1"}, {"id": "br-2"}]}},
+   {"id": "field-x", "type": "update_contact_field", "name": "Mark cold", "attributes": {}},
+   {"id": "add-wf", "type": "add_to_workflow", "name": "Hand off",
+    "attributes": {"type": "add_to_workflow", "workflow_id": "wf-feeder-target"}},
+   {"id": "wait-1", "type": "wait", "name": "Wait 1 day", "attributes": {"type": "time"}},
+   {"id": "field-y", "type": "update_contact_field", "name": "Mark warm", "attributes": {}},
+   {"id": "goto-b", "type": "goto", "name": "Go to hand off", "attributes": {"type": "goto", "targetNodeId": "add-wf"}},
+   {"id": "goto-c", "type": "goto", "name": "Go to hand off", "attributes": {"type": "goto", "targetNodeId": "add-wf"}},
+   {"id": "sms-1", "type": "sms", "name": "Text 1", "attributes": {}},
+   {"id": "wait-2", "type": "wait", "name": "Wait 2 days", "attributes": {"type": "time"}},
+   {"id": "sms-2", "type": "sms", "name": "Text 2", "attributes": {}},
+   {"id": "goto-back", "type": "goto", "name": "Back to segments", "attributes": {"type": "goto", "targetNodeId": "if-after"}}
+  ],
+  "edges": [
+   {"from": "hook", "to": "set-field"},
+   {"from": "set-field", "to": "if-top"},
+   {"from": "if-top", "to": "email-a", "branch": "br-yes"},
+   {"from": "if-top", "to": "email-b", "branch": "default"},
+   {"from": "email-a", "to": "goto-a"},
+   {"from": "email-b", "to": "wait-click"},
+   {"from": "wait-click", "to": "if-after", "branch": "path-noclick"},
+   {"from": "wait-click", "to": "sms-1", "branch": "path-click"},
+   {"from": "if-after", "to": "field-x", "branch": "br-1"},
+   {"from": "if-after", "to": "field-y", "branch": "br-2"},
+   {"from": "if-after", "to": "goto-c", "branch": "default"},
+   {"from": "field-x", "to": "add-wf"},
+   {"from": "add-wf", "to": "wait-1"},
+   {"from": "field-y", "to": "goto-b"},
+   {"from": "sms-1", "to": "wait-2"},
+   {"from": "wait-2", "to": "sms-2"},
+   {"from": "sms-2", "to": "goto-back"}
+  ]
+ },
+ "dated": {
+  "version": 3,
+  "triggers": [
+   {"type": "contact_tag", "id": "trig-1", "name": "contact_tag",
+    "conditions": [{"title": "Tag added", "value": "webinar-signup"}]}
+  ],
+  "actions": [
+   {"id": "note", "type": "add_notes", "name": "Note", "attributes": {}},
+   {"id": "wait-day1", "type": "wait", "name": "Wait until day 1",
+    "attributes": {"type": "specific_date", "specificDate": "2024-03-14", "specificTimeHour": 12, "specificTimeMinute": 0, "specificTimePeriod": "PM"}},
+   {"id": "if-1", "type": "if_else", "name": "Registered?", "attributes": {"branches": [{"id": "br-a"}]}},
+   {"id": "email-1", "type": "email", "name": "Starting soon", "attributes": {}},
+   {"id": "if-2", "type": "if_else", "name": "Has phone?", "attributes": {"branches": [{"id": "br-b"}]}},
+   {"id": "sms-1", "type": "sms", "name": "Starting soon text", "attributes": {}},
+   {"id": "wait-day2", "type": "wait", "name": "Wait until day 2",
+    "attributes": {"type": "specific_date", "specificDate": "2024-03-15", "specificTimeHour": 8, "specificTimeMinute": 0, "specificTimePeriod": "AM"}},
+   {"id": "if-3", "type": "if_else", "name": "Has phone?", "attributes": {"branches": [{"id": "br-c"}]}},
+   {"id": "sms-2", "type": "sms", "name": "Day 2 text", "attributes": {}},
+   {"id": "goal", "type": "workflow_goal", "name": "Attended", "attributes": {}}
+  ],
+  "edges": [
+   {"from": "note", "to": "wait-day1"},
+   {"from": "wait-day1", "to": "if-1"},
+   {"from": "if-1", "to": "email-1", "branch": "br-a"},
+   {"from": "email-1", "to": "if-2"},
+   {"from": "if-2", "to": "sms-1", "branch": "br-b"},
+   {"from": "sms-1", "to": "wait-day2"},
+   {"from": "wait-day2", "to": "if-3"},
+   {"from": "if-3", "to": "sms-2", "branch": "br-c"},
+   {"from": "sms-2", "to": "goal"}
+  ]
+ }
+}
