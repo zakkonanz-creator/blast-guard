@@ -581,6 +581,9 @@ def run(dry: bool, force_full: bool, force_fast: bool, backfill_pages: Optional[
     base = state.setdefault("rate", {})
     targets = [f for f in flows.values() if f.sends and (f.status == "published" or full)]
     failed = 0
+    print(f"{len(flows)} workflows read; reading enrollment logs for {len(targets)} that send email/SMS "
+          f"(about {len(targets) * S.log_gap / 60:.0f} min or more, HighLevel allows about one log call a second)...",
+          file=sys.stderr, flush=True)
     t_logs = time.time()
     for f in targets:
         try:

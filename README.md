@@ -165,8 +165,10 @@ If a run is still going when the next one starts (it can happen on the first big
   Don't schedule it more often than every 15 minutes.
 - Workflow steps are cached in `data/cache/` and only re-read when a workflow changes.
 - The guard doesn't use `/logs/aggregate` (it allows about one call per minute).
-- Temporary errors (429, 5xx) are retried with a pause. If reading still fails, you get a critical "blast guard is
-  blind" alert, at most every 2 hours while it lasts.
+- Temporary errors (429, 5xx) are retried with a pause. If the workflow list (or every workflow's logs) still can't be
+  read, you get a critical "blast guard is blind" alert, at most every 2 hours while it lasts. If only some workflows'
+  logs fail (usually 429s when other tools share the account's limit), each one is listed for review as "couldn't
+  read the workflow logs" and is tried again next run.
 
 ## Where things go
 

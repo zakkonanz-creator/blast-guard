@@ -37,7 +37,11 @@ Needs Python 3.9 or newer. No packages to install.
    token into `ghl_token`. Never print the token back, and never put it in a repo or a chat message.
 3. First run, always a dry run: `python3 "$BG" --config "$WORK/config.json" --dry-run --full --backfill 3000`.
    The first run reads a month of workflow history, so on a big account it can take a while (HighLevel
-   allows about one log call per second). Tell the user that before you start.
+   allows about one log call per second: `--backfill 3000` can mean close to an hour, and even a fast
+   pass on a few hundred sending workflows takes several minutes). Tell the user that before you start,
+   and run it in the background rather than with a short command timeout, or the run is cut off. For a
+   quicker first look use `--backfill 300`; counts then say "at least" until later runs load the rest.
+   Only one run at a time works (a second one skips itself while the first holds `data/.lock`).
 4. If it exits with code 2 and says it can't read HighLevel: a 401 means a bad token, a 403 with
    `WORKFLOW_API_NOT_ENABLED_FOR_LOCATION` means the Workflows API isn't switched on for that
    sub-account yet (only HighLevel support can turn it on; a new token won't help), any other 403
