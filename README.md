@@ -46,7 +46,7 @@ This folder is also a Claude Code plugin. Install it and Claude walks you throug
 check, explains what it found and how to fix it:
 
 ```
-/plugin marketplace add <this repo's GitHub URL>
+/plugin marketplace add zakkonanz-creator/blast-guard
 /plugin install blast-guard@blast-guard
 ```
 
