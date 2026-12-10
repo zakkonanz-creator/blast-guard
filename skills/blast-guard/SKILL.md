@@ -35,12 +35,14 @@ Needs Python 3.9 or newer. No packages to install.
 2. `mkdir -p "$WORK"`, copy `config.example.json` from the plugin root to `$WORK/config.json`, fill in
    everything except the token, and `chmod 600` it. Then ask the user to open the file and paste the
    token into `ghl_token`. Never print the token back, and never put it in a repo or a chat message.
-3. First run, always a dry run: `python3 "$BG" --config "$WORK/config.json" --dry-run --full --backfill 3000`.
+3. First run, always a dry run: `python3 "$BG" --config "$WORK/config.json" --dry-run --full --backfill 300`.
    The first run reads a month of workflow history, so on a big account it can take a while (HighLevel
    allows about one log call per second: `--backfill 3000` can mean close to an hour, and even a fast
    pass on a few hundred sending workflows takes several minutes). Tell the user that before you start,
    and run it in the background rather than with a short command timeout, or the run is cut off. For a
-   quicker first look use `--backfill 300`; counts then say "at least" until later runs load the rest.
+   first look `--backfill 300` (about 15-20 minutes on a few hundred sending workflows) is enough; counts
+   then say "at least" until later runs load the rest. Use `--backfill 3000` only if the user is happy to
+   wait for the whole month of history.
    Only one run at a time works (a second one skips itself while the first holds `data/.lock`).
 4. If it exits with code 2 and says it can't read HighLevel: a 401 means a bad token, a 403 with
    `WORKFLOW_API_NOT_ENABLED_FOR_LOCATION` means the Workflows API isn't switched on for that
