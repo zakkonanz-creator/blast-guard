@@ -22,8 +22,8 @@ Everything it checks:
 
 | Check | How urgent |
 |---|---|
-| Enrollment spike: 50 or more new contacts since the last run, and either 300 or more, or 5 times the usual rate, into a workflow that sends email or SMS. Says who added them (`bulk_action`, `INTEGRATION`, ...). | 🔴 Critical, repeated every 2 hours while it's still true |
-| Any contact waiting with an email or SMS ahead in a stale workflow that is still published | 🔴 Critical |
+| Enrollment spike: 50 or more new contacts since the last run, and either 300 or more, or 5 times the usual rate, into a workflow that sends email or SMS. Says who added them (`bulk_action`, `INTEGRATION`, ...). | 🔴 Critical, sent right away |
+| Any contact waiting with an email or SMS ahead in a stale workflow that is still published | 🔴 Critical, repeated every 2 hours while it's still true |
 | A stale workflow that is still published (see below) | 🟡 Daily digest |
 | Contacts sitting in a draft workflow with a send ahead. Publishing the draft again would send to them. | 🟡 Daily digest |
 | Contacts waiting for a send who no longer have the tag that enrolled them | 🟡 Daily digest |
@@ -93,7 +93,7 @@ The rules still decide what's flagged; Claude only sets it up and explains the r
 ## Step 2: install
 
 ```bash
-git clone <this repo> blast-guard
+git clone https://github.com/zakkonanz-creator/blast-guard.git blast-guard
 cd blast-guard
 cp config.example.json config.json
 ```
@@ -112,6 +112,7 @@ Open `config.json` and fill in:
 
 `config.json` is git-ignored so your token never ends up in a commit. You can also leave the token out of the file
 and set environment variables instead: `GHL_TOKEN`, `GHL_LOCATION_ID`, `SLACK_WEBHOOK_URL`, `BLAST_GUARD_TIMEZONE`.
+`BLAST_GUARD_CONFIG` (or `--config FILE`) points at a config file somewhere else; `data/` is then kept next to that file.
 
 ## Step 3: first run, in dry-run mode
 
@@ -120,7 +121,7 @@ python3 guard.py --dry-run --full --backfill 3000
 ```
 
 `--dry-run` prints the report and writes `data/report.md`, but sends nothing to Slack and doesn't save the "last run"
-time. `--backfill 3000` lets the first run load more of each workflow's history. On a big account the first run can
+time (it does keep the workflow history it loaded in `data/`, so the next run is quicker). `--backfill 3000` lets the first run load more of each workflow's history. On a big account the first run can
 take a while because HighLevel limits how fast the logs can be read. Until a workflow's history is fully loaded, its
 counts say "at least".
 
@@ -147,7 +148,7 @@ Every 15 minutes is a good pace. Each run does a quick spike check; about once a
 **Mac or Linux (cron).** Run `crontab -e` and add one line (change the path):
 
 ```
-*/15 * * * * cd /path/to/blast-guard && /usr/bin/env python3 guard.py >> data/guard.log 2>&1
+*/15 * * * * cd /path/to/blast-guard && mkdir -p data && /usr/bin/env python3 guard.py >> data/guard.log 2>&1
 ```
 
 If a run is still going when the next one starts (it can happen on the first big backfill), the new one skips itself.
@@ -176,8 +177,8 @@ If a run is still going when the next one starts (it can happen on the first big
 | Slack, critical | Right away, repeated every 2 hours while still open, forgotten once fixed |
 | Slack, daily digest | Once a day after `digest_hour`, if there is anything to review |
 
-Exit codes, for whatever runs it: `0` nothing critical, `1` critical issues found, `2` couldn't read HighLevel or the
-settings are missing.
+Exit codes, for whatever runs it: `0` nothing critical, `1` critical issues found, `2` couldn't read HighLevel, the
+settings are missing or wrong, or a command-line option was wrong.
 
 ## All options
 
@@ -188,7 +189,7 @@ python3 guard.py --full          force the full scan
 python3 guard.py --fast          force a quick spike-only pass
 python3 guard.py --backfill N    allow N log pages for loading history this run
 python3 guard.py --config FILE   use another config file
-python3 guard.py ok <workflowId> [--until YYYY-MM-DD] [--note "why"]
+python3 guard.py ok <workflowId> [--until YYYY-MM-DD] [--note "why"]   (--config FILE can go before or after)
 ```
 
 ## Tests

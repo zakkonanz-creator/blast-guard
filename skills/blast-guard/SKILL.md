@@ -22,21 +22,27 @@ Needs Python 3.9 or newer. No packages to install.
 
 ## First-time setup
 
-1. Ask the user for:
+1. Ask the user for the settings below. The token is a password: don't ask them to paste it into the
+   chat. Have them paste it into `$WORK/config.json` themselves (step 2), or export `GHL_TOKEN` in the
+   shell that runs the script.
    - A **Private Integration token** for the sub-account (Settings > Private Integrations > create one).
      Scopes: `workflows.readonly`, `workflows.logs`, and `contacts.readonly`. Read-only scopes only.
+     Without `contacts.readonly`, set `"contact_checks": 0` in the thresholds.
    - The **location ID** (in the sub-account URL after `/location/`).
    - Their **timezone** (like `America/New_York`).
    - Optional: a **Slack incoming webhook URL** for alerts.
    - Optional: their white-label app domain, for the links in the report (`app_url`).
-2. `mkdir -p "$WORK"`, copy `config.example.json` from the plugin root to `$WORK/config.json`, fill it
-   in, and `chmod 600` it. Never print the token back, and never put it in a repo or a chat message.
+2. `mkdir -p "$WORK"`, copy `config.example.json` from the plugin root to `$WORK/config.json`, fill in
+   everything except the token, and `chmod 600` it. Then ask the user to open the file and paste the
+   token into `ghl_token`. Never print the token back, and never put it in a repo or a chat message.
 3. First run, always a dry run: `python3 "$BG" --config "$WORK/config.json" --dry-run --full --backfill 3000`.
    The first run reads a month of workflow history, so on a big account it can take a while (HighLevel
    allows about one log call per second). Tell the user that before you start.
-4. If it exits with code 2 and says it can't read HighLevel: a 401 means a bad token, a 403 usually
-   means the Workflows API v3 isn't switched on for that sub-account yet (HighLevel support turns it
-   on) or a scope is missing. Say which, plainly.
+4. If it exits with code 2 and says it can't read HighLevel: a 401 means a bad token, a 403 with
+   `WORKFLOW_API_NOT_ENABLED_FOR_LOCATION` means the Workflows API isn't switched on for that
+   sub-account yet (only HighLevel support can turn it on; a new token won't help), any other 403
+   usually means a missing scope. "Missing setting(s)" or "config file not found" means the config
+   isn't filled in or the path is wrong. Say which, plainly.
 
 ## Explaining the report
 
@@ -64,10 +70,12 @@ Suggest the fix, but the user makes the change in HighLevel:
 ## Keeping it running
 
 Only after the dry run looks right, and only if the user wants it, offer to schedule it every 15 minutes.
-Show the exact line and ask before adding it:
+The plugin folder's path changes when the plugin updates, so copy the script next to the settings first
+(`cp "$BG" "$WORK/guard.py"`; copy it again after a plugin update). Show the exact line, with `$HOME`
+written out as the real path, and ask before adding it:
 
 ```
-*/15 * * * * /usr/bin/env python3 "<plugin root>/guard.py" --config "$HOME/blast-guard/config.json" >> "$HOME/blast-guard/data/guard.log" 2>&1
+*/15 * * * * cd "$HOME/blast-guard" && mkdir -p data && /usr/bin/env python3 guard.py --config config.json >> data/guard.log 2>&1
 ```
 
 On Windows, use Task Scheduler with the same command. Exit codes: 0 nothing critical, 1 critical

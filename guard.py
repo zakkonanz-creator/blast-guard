@@ -614,11 +614,13 @@ def run(dry: bool, force_full: bool, force_fast: bool, backfill_pages: Optional[
         for f in order:
             if bf_pages >= bf_budget:
                 break
+            before = rd.calls["logs"]
             try:
-                bf_pages += backfill(rd, f.id, ledger[f.id], bf_budget - bf_pages)
+                backfill(rd, f.id, ledger[f.id], bf_budget - bf_pages)
             except FetchError as e:
                 issues[f"read:{f.id}"] = {"sev": "warn", "wf": f.id, "name": f.name,
                                           "title": "couldn't read the workflow logs", "detail": str(e)[:200]}
+            bf_pages += rd.calls["logs"] - before  # count pages read even when a page failed part-way
         state["last_full"] = S.now.isoformat()
     for L in ledger.values():
         if L["complete"]:
@@ -716,8 +718,9 @@ def alert(issues: dict, state: dict) -> None:
         if warn:
             body = "\n".join(f"• <{S.link(i['wf'])}|{i['name']}>: {i['title']}" for i in warn[:15])
             more = f"\n…and {len(warn) - 15} more." if len(warn) > 15 else ""
-            safe_send(f"🟡 *Blast guard*: {len(warn)} workflows to review (stale but published, paused contacts, "
-                         f"queues). Full report: {S.report.name}\n{body}{more}")
+            if not safe_send(f"🟡 *Blast guard*: {len(warn)} workflows to review (stale but published, paused "
+                             f"contacts, queues). Full report: {S.report}\n{body}{more}"):
+                return  # Slack refused: try the digest again next run
         state["digest_day"] = local.date().isoformat()
 
 
@@ -738,13 +741,32 @@ def blind(err: str, dry: bool) -> None:
     state_path.write_text(json.dumps(state, indent=1))
 
 
+class UsageError(Exception):
+    pass
+
+
+OK_USAGE = "usage: guard.py ok <workflowId> [--until YYYY-MM-DD] [--note \"why\"]"
+
+
 def mark_ok(argv: list) -> None:
     if not argv or argv[0].startswith("-"):
-        sys.exit("usage: guard.py ok <workflowId> [--until YYYY-MM-DD] [--note \"why\"]")
+        raise UsageError(OK_USAGE)
     wid = argv[0]
-    until = argv[argv.index("--until") + 1] if "--until" in argv else (S.today + timedelta(days=30)).isoformat()
-    date.fromisoformat(until)  # fail on a typo rather than silence forever
-    note = argv[argv.index("--note") + 1] if "--note" in argv else ""
+
+    def value(flag):
+        i = argv.index(flag) + 1
+        if i >= len(argv) or argv[i].startswith("--"):
+            raise UsageError(f"{flag} needs a value. {OK_USAGE}")
+        return argv[i]
+
+    until = value("--until") if "--until" in argv else (S.today + timedelta(days=30)).isoformat()
+    try:
+        until_d = date.fromisoformat(until)  # fail on a typo rather than silence forever
+    except ValueError:
+        raise UsageError(f"--until must be a date like 2026-12-31, got {until!r}. Nothing was changed.")
+    if until_d < S.today:
+        raise UsageError(f"--until {until} is already in the past, so it would silence nothing. Nothing was changed.")
+    note = value("--note") if "--note" in argv else ""
     p = S.data / "allowlist.json"
     r = jload(p, {"workflows": {}})
     r.setdefault("workflows", {})[wid] = {"until": until, "note": note, "added": S.today.isoformat()}
@@ -779,17 +801,40 @@ def main(argv: List[str]) -> int:
     def opt(name):
         return argv[argv.index(name) + 1] if name in argv and argv.index(name) + 1 < len(argv) else None
 
-    configure(load_config(opt("--config")))
-    if argv and argv[0] == "ok":
-        mark_ok(argv[1:])
+    def fail(msg: str) -> int:
+        print(f"ERROR: {msg}", file=sys.stderr)
+        return 2
+
+    cfg_path = opt("--config") or os.environ.get("BLAST_GUARD_CONFIG")
+    if "--config" in argv and not opt("--config"):
+        return fail("--config needs a file path.")
+    if cfg_path and not Path(cfg_path).exists():
+        return fail(f"config file not found: {cfg_path}")
+    try:
+        configure(load_config(cfg_path))
+    except (ValueError, KeyError, OSError) as e:  # bad JSON, unknown timezone, non-number threshold
+        return fail(f"bad settings in {cfg_path or 'config.json'}: {type(e).__name__}: {e}")
+    rest = list(argv)
+    if "--config" in rest:  # `--config FILE` may come before or after the `ok` sub-command
+        i = rest.index("--config")
+        del rest[i:i + 2]
+    if rest and rest[0] == "ok":
+        try:
+            mark_ok(rest[1:])
+        except UsageError as e:
+            return fail(str(e))
         return 0
+    if "ok" in rest:
+        return fail("put `ok <workflowId>` first, e.g. guard.py ok <workflowId> --until 2026-12-31 --config FILE")
     dry = "--dry-run" in argv
+    bf = opt("--backfill")
+    if "--backfill" in argv and not (bf and bf.isdigit()):
+        return fail("--backfill needs a whole number of log pages, e.g. --backfill 300")
     missing = [k for k, v in (("ghl_token", S.token), ("location_id", S.location)) if not v]
     if missing:
         blind(f"Missing setting(s): {', '.join(missing)}. Put them in config.json or set GHL_TOKEN / GHL_LOCATION_ID.",
               dry=True)
         return 2
-    bf = opt("--backfill")
     t = time.time()
     with Lock(S.data / ".lock"):
         try:

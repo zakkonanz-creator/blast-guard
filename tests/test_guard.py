@@ -305,6 +305,59 @@ def test_alert_dedupes_criticals():
         guard.send_webhook = old
 
 
+def test_ok_works_with_config_before_or_after():
+    for order in ("before", "after"):
+        tmp = tempfile.mkdtemp()
+        cfg = Path(tmp) / "config.json"
+        cfg.write_text(json.dumps({"ghl_token": "t", "location_id": "loc-test"}))
+        tail = ["ok", "wf-1", "--until", "2999-01-01", "--note", "planned"]
+        argv = (["--config", str(cfg)] + tail) if order == "before" else (tail + ["--config", str(cfg)])
+        old, guard.http = guard.http, None  # an `ok` must never reach HighLevel
+        try:
+            assert guard.main(argv) == 0
+        finally:
+            guard.http = old
+        ok = json.loads((Path(tmp) / "data" / "allowlist.json").read_text())["workflows"]
+        assert ok["wf-1"]["until"] == "2999-01-01" and ok["wf-1"]["note"] == "planned"
+        assert not (Path(tmp) / "data" / "report.md").exists()  # no guard run happened
+
+
+def test_bad_input_exits_2_without_traceback():
+    tmp = tempfile.mkdtemp()
+    cfg = Path(tmp) / "config.json"
+    cfg.write_text(json.dumps({"ghl_token": "t", "location_id": "loc-test"}))
+    for bad in (["ok", "wf-1", "--until", "2026-13-45"], ["ok", "wf-1", "--until"], ["ok", "wf-1", "--until", "2000-01-01"],
+                ["ok"], ["--backfill", "lots", "--dry-run"]):
+        assert guard.main(bad + ["--config", str(cfg)]) == 2, bad
+    assert not (Path(tmp) / "data" / "allowlist.json").exists()
+    assert guard.main(["--config", str(Path(tmp) / "nope.json")]) == 2
+    (Path(tmp) / "broken.json").write_text("{not json")
+    assert guard.main(["--config", str(Path(tmp) / "broken.json")]) == 2
+    (Path(tmp) / "tz.json").write_text(json.dumps({"timezone": "Mars/Olympus"}))
+    assert guard.main(["--config", str(Path(tmp) / "tz.json")]) == 2
+
+
+def test_digest_retried_when_slack_fails():
+    setup(now=datetime(2026, 6, 10, 20, 0, tzinfo=timezone.utc))
+    old = guard.send_webhook
+
+    def down(text):
+        raise guard.FetchError("Slack webhook failed: refused")
+    guard.send_webhook = down
+    try:
+        guard.S.webhook = "https://example.invalid/hook"
+        state = {}
+        warn = {"stale:w": {"sev": "warn", "wf": "w", "name": "Old promo", "title": "still published", "detail": ""}}
+        guard.alert(warn, state)
+        assert "digest_day" not in state  # not marked sent, so next run tries again
+        sent = []
+        guard.send_webhook = sent.append
+        guard.alert(warn, state)
+        assert state.get("digest_day") and any("to review" in t for t in sent)
+    finally:
+        guard.send_webhook = old
+
+
 if __name__ == "__main__":
     for k, v in list(globals().items()):
         if k.startswith("test_"):
