@@ -808,6 +808,17 @@ def main(argv: List[str]) -> int:
         print(f"ERROR: {msg}", file=sys.stderr)
         return 2
 
+    if "-h" in argv or "--help" in argv:
+        print(__doc__)
+        return 0
+    if not (argv and argv[0] == "ok") and "ok" not in argv:  # the `ok` sub-command checks its own options
+        known, takes_value = {"--dry-run", "--full", "--fast", "--config", "--backfill"}, {"--config", "--backfill"}
+        i = 0
+        while i < len(argv):
+            if argv[i] not in known:
+                return fail(f"unknown option {argv[i]!r}. Run guard.py --help. Nothing was run.")
+            i += 2 if argv[i] in takes_value else 1
+
     cfg_path = opt("--config") or os.environ.get("BLAST_GUARD_CONFIG")
     if "--config" in argv and not opt("--config"):
         return fail("--config needs a file path.")

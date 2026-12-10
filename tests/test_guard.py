@@ -331,6 +331,9 @@ def test_bad_input_exits_2_without_traceback():
         assert guard.main(bad + ["--config", str(cfg)]) == 2, bad
     assert not (Path(tmp) / "data" / "allowlist.json").exists()
     assert guard.main(["--config", str(Path(tmp) / "nope.json")]) == 2
+    assert guard.main(["--dryrun", "--config", str(cfg)]) == 2  # a typo must not start a live run
+    assert not (Path(tmp) / "data" / "report.md").exists()
+    assert guard.main(["--help"]) == 0
     (Path(tmp) / "broken.json").write_text("{not json")
     assert guard.main(["--config", str(Path(tmp) / "broken.json")]) == 2
     (Path(tmp) / "tz.json").write_text(json.dumps({"timezone": "Mars/Olympus"}))
