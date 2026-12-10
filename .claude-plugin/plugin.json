@@ -1,0 +1,8 @@
+{
+  "name": "blast-guard",
+  "version": "1.0.0",
+  "description": "Catch a mass email or SMS mistake in HighLevel before it goes out: enrollment spikes from a wrong bulk add, old workflows that still have people waiting for a send, and drafts that would restart sends if republished. Read-only. Rules, not AI, decide what is flagged; Claude sets it up, runs it and explains what it found.",
+  "author": { "name": "Zak Konanz" },
+  "license": "MIT",
+  "keywords": ["highlevel", "workflows", "email", "sms", "bulk action", "monitoring", "crm", "safety"]
+}

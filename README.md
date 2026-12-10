@@ -39,6 +39,20 @@ A published workflow that sends email or SMS counts as **stale** when:
 
 All the numbers above can be changed in `config.json`.
 
+
+## Use it with Claude Code
+
+This folder is also a Claude Code plugin. Install it and Claude walks you through setup, runs the
+check, explains what it found and how to fix it:
+
+```
+/plugin marketplace add <this repo's GitHub URL>
+/plugin install blast-guard@blast-guard
+```
+
+Then ask Claude something like "check my HighLevel workflows for anything that could blast by mistake".
+The rules still decide what's flagged; Claude only sets it up and explains the results.
+
 ## What it does not do
 
 - It never changes anything in HighLevel. It can't pause a workflow for you. You do that, using the link in the alert.

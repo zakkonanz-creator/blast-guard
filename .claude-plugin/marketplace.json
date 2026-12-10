@@ -1,0 +1,12 @@
+{
+  "name": "blast-guard",
+  "description": "A read-only safety net for mass sends in HighLevel, for Claude Code.",
+  "owner": { "name": "Zak Konanz" },
+  "plugins": [
+    {
+      "name": "blast-guard",
+      "source": "./",
+      "description": "Watches a HighLevel sub-account for mistaken bulk adds, stale workflows with people still queued, and risky drafts. Read-only, nothing in HighLevel is changed."
+    }
+  ]
+}
